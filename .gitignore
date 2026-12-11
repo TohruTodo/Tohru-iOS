@@ -1,0 +1,26 @@
+# Project-specific ignores for Tohru-iOS.
+#
+# Generic rules for macOS, Xcode user data, build products, Swift Package
+# Manager, Carthage, fastlane, profiling data, logs and IDE folders already
+# live in the global excludes file (~/.gitignore_global, core.excludesFile)
+# and are deliberately not duplicated here. Anything added below should be
+# something the global file does not already cover, or a deliberate override
+# of it.
+
+# =========================
+# Xcode project data
+# =========================
+# Only user-specific state is ignored. project.pbxproj, shared schemes and
+# xcshareddata stay tracked.
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# =========================
+# Overrides for the global file
+# =========================
+# The global file ignores *.plist for Clang-style projects, which would also
+# block the plists an iOS app needs. Re-include the ones that belong in git.
+!**/Info.plist
+!**/GoogleService-Info.plist
