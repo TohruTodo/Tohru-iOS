@@ -16,6 +16,7 @@ struct BoardView: View {
     @Environment(TaskStore.self) private var store
 
     @State private var showingQuickAdd = false
+    @State private var showingGroupComposer = false
     @State private var showingGroups = false
     @State private var pendingDeleteIDs: Set<String> = []
     @State private var showingImporter = false
@@ -107,13 +108,14 @@ struct BoardView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Palette.canvas)
         }
-        .sheet(isPresented: $showingGroups) {
-            NavigationStack {
-                GroupListView(showsDoneButton: true)
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(Palette.canvas)
+        .sheet(isPresented: $showingGroupComposer) {
+            GroupComposerView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Palette.canvas)
+        }
+        .navigationDestination(isPresented: $showingGroups) {
+            GroupListView()
         }
         .sheet(item: $detail) { task in
             NavigationStack { TaskDetailView(task: task) }
@@ -178,6 +180,12 @@ struct BoardView: View {
                 selected = []
             } label: {
                 Label("Select tasks", systemImage: "checkmark.circle")
+            }
+
+            Button {
+                showingGroupComposer = true
+            } label: {
+                Label("New group", systemImage: "folder.badge.plus")
             }
 
             Button {
@@ -290,7 +298,15 @@ struct BoardView: View {
 
                 Text(displayName(row))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.group(displayName(row), isDone: isDone))
+                    .foregroundStyle(
+                        Palette.group(
+                            displayName(row),
+                            isDone: isDone,
+                            color: row.kind == .group
+                                ? store.groupColor(for: displayName(row))
+                                : nil
+                        )
+                    )
                     .lineLimit(1)
 
                 Spacer(minLength: 8)

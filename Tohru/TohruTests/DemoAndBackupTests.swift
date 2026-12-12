@@ -61,11 +61,14 @@ struct SettingsBackupTests {
             versionHistory: false,
             inboxPrefixes: "hộp, inbox",
             notePrefixes: "note",
-            archivedTaskCount: 3
+            archivedTaskCount: 3,
+            groups: ["home"],
+            groupColors: ["home": "blue"]
         )
         let restored = try SettingsBackup.decode(original.encoded())
         #expect(restored == original)
         #expect(restored.themePreset == "stone")
+        #expect(restored.groupColors == ["home": "blue"])
     }
 
     @Test func rejectsANewerFormat() throws {
@@ -93,6 +96,8 @@ struct SettingsBackupTests {
         backup.themePreset = "sage"
         backup.haptics = false
         backup.inboxPrefixes = "hộp"
+        backup.groups = ["home"]
+        backup.groupColors = ["home": "red"]
         backup.write(to: suite)
 
         let restored = SettingsBackup.read(from: suite)
@@ -100,6 +105,7 @@ struct SettingsBackupTests {
         #expect(restored.themePreset == "sage")
         #expect(!restored.haptics)
         #expect(restored.inboxPrefixes == "hộp")
+        #expect(restored.groupColors == ["home": "red"])
     }
 }
 

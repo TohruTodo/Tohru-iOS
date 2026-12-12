@@ -45,6 +45,16 @@ final class TaskStore {
     private(set) var groups: [String] {
         didSet { defaults.set(groups, forKey: Self.groupsKey) }
     }
+    /// Explicit colours chosen for groups, keyed by the canonical group name.
+    /// A group without an entry keeps the automatic name-derived tint.
+    private(set) var groupColors: [String: GroupColor] {
+        didSet {
+            defaults.set(
+                groupColors.mapValues(\.rawValue),
+                forKey: Self.groupColorsKey
+            )
+        }
+    }
 
     enum BoardRange: String, CaseIterable {
         case active
@@ -64,6 +74,7 @@ final class TaskStore {
     private static let inboxKey = "inbox-prefixes"
     private static let noteKey = "note-prefixes"
     private static let groupsKey = "groups"
+    private static let groupColorsKey = "group-colors"
     private static let demoSeededKey = "demo-seeded"
 
     init(
@@ -84,6 +95,7 @@ final class TaskStore {
         )
         collapsed = Set(defaults.stringArray(forKey: Self.collapsedKey) ?? [])
         groups = defaults.stringArray(forKey: Self.groupsKey) ?? []
+        groupColors = Self.decodeGroupColors(defaults.dictionary(forKey: Self.groupColorsKey))
         TaskParser.configureInbox(inboxPrefixes)
         reload()
         if seedDemo {
@@ -207,10 +219,11 @@ final class TaskStore {
         return record
     }
 
-    /// Creates an empty group. Returns the stored name, or nil when the name is
-    /// not a valid group or already exists.
+    /// Creates an empty group with an optional colour. Returns the stored name,
+    /// or nil when the name is not a valid group or already exists. Creating a
+    /// group never creates or captures a task.
     @discardableResult
-    func createGroup(_ rawName: String) -> String? {
+    func createGroup(_ rawName: String, color: GroupColor? = nil) -> String? {
         let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let name = TaskName.group(trimmed),
               TaskParser.formatPrefix(name, nil) != nil,
@@ -218,6 +231,7 @@ final class TaskStore {
               !groupChips.contains(name)
         else { return nil }
         groups.append(name)
+        groupColors[name] = color
         return name
     }
 
@@ -225,6 +239,18 @@ final class TaskStore {
     /// prefixes still define it.
     func deleteGroup(_ name: String) {
         groups.removeAll { $0 == name }
+        groupColors[name] = nil
+    }
+
+    /// Sets a group's colour, or clears it with nil so the automatic tint
+    /// applies again.
+    func setGroupColor(_ color: GroupColor?, for name: String) {
+        groupColors[name] = color
+    }
+
+    /// The colour chosen for a group, or nil when it uses the automatic tint.
+    func groupColor(for name: String) -> GroupColor? {
+        groupColors[name]
     }
 
     func update(
@@ -405,6 +431,7 @@ final class TaskStore {
         persistOrder()
         readmes = []
         groups = []
+        groupColors = [:]
         filter = TaskFilter()
         query = ""
         collapsed = []
@@ -441,7 +468,8 @@ final class TaskStore {
             inboxPrefixes: TaskSettings.encode(inboxPrefixes),
             notePrefixes: TaskSettings.encode(notePrefixes),
             archivedTaskCount: archived.count,
-            groups: groups
+            groups: groups,
+            groupColors: groupColors.mapValues(\.rawValue)
         )
     }
 
@@ -456,6 +484,9 @@ final class TaskStore {
         notePrefixes = TaskSettings.parseList(backup.notePrefixes)
         if let restored = backup.groups {
             groups = restored
+        }
+        if let restored = backup.groupColors {
+            groupColors = Self.decodeGroupColors(restored)
         }
     }
 
@@ -511,5 +542,26 @@ final class TaskStore {
     private static func decodeOrder(_ text: String?) -> TaskOrder {
         guard let text, !text.isEmpty else { return TaskOrder() }
         return OrderFile.parse(text)
+    }
+
+    private static func decodeGroupColors(_ raw: [String: Any]?) -> [String: GroupColor] {
+        guard let raw else { return [:] }
+        var result: [String: GroupColor] = [:]
+        for (name, value) in raw {
+            guard let string = value as? String,
+                  let color = GroupColor(rawValue: string)
+            else { continue }
+            result[name] = color
+        }
+        return result
+    }
+
+    private static func decodeGroupColors(_ raw: [String: String]) -> [String: GroupColor] {
+        var result: [String: GroupColor] = [:]
+        for (name, value) in raw {
+            guard let color = GroupColor(rawValue: value) else { continue }
+            result[name] = color
+        }
+        return result
     }
 }

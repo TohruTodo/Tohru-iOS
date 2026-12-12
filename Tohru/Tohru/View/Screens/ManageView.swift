@@ -13,6 +13,7 @@ struct ManageView: View {
     @Environment(TaskStore.self) private var store
 
     @State private var showingQuickAdd = false
+    @State private var showingGroupComposer = false
     @State private var showingGroups = false
     @State private var pendingDeleteIDs: Set<String> = []
     @State private var showingImporter = false
@@ -122,13 +123,14 @@ struct ManageView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Palette.canvas)
         }
-        .sheet(isPresented: $showingGroups) {
-            NavigationStack {
-                GroupListView(showsDoneButton: true)
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(Palette.canvas)
+        .sheet(isPresented: $showingGroupComposer) {
+            GroupComposerView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Palette.canvas)
+        }
+        .navigationDestination(isPresented: $showingGroups) {
+            GroupListView()
         }
         .sheet(item: $detail) { task in
             NavigationStack { TaskDetailView(task: task) }
@@ -218,6 +220,12 @@ struct ManageView: View {
             }
 
             Divider()
+
+            Button {
+                showingGroupComposer = true
+            } label: {
+                Label("New group", systemImage: "folder.badge.plus")
+            }
 
             Button {
                 showingGroups = true

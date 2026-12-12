@@ -127,7 +127,13 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 8) {
                         if !group.isEmpty {
-                            GroupTag(name: group)
+                            GroupTag(
+                                name: group,
+                                tint: Palette.group(
+                                    group,
+                                    color: store.groupColor(for: group)
+                                )
+                            )
                         }
                         if !topic.isEmpty {
                             GroupTag(name: topic)

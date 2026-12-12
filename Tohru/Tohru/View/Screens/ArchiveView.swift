@@ -103,7 +103,15 @@ struct ArchiveView: View {
 
                 Text(displayName(row))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.group(displayName(row), isDone: row.doneSection))
+                    .foregroundStyle(
+                        Palette.group(
+                            displayName(row),
+                            isDone: row.doneSection,
+                            color: row.kind == .group
+                                ? store.groupColor(for: displayName(row))
+                                : nil
+                        )
+                    )
                     .lineLimit(1)
 
                 Spacer(minLength: 8)

@@ -153,17 +153,45 @@ struct TaskStoreTests {
         #expect(after == before)
     }
 
+    @Test func groupColorsArePersisted() {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tohru-color-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let defaults = UserDefaults(suiteName: "tohru-color-\(UUID().uuidString)")!
+
+        let store = TaskStore(
+            persistence: MemoryPersistence(),
+            defaults: defaults,
+            seedDemo: false
+        )
+        #expect(store.createGroup("Home", color: .blue) == "home")
+        #expect(store.groupColor(for: "home") == .blue)
+
+        store.setGroupColor(.purple, for: "home")
+        let reloaded = TaskStore(
+            persistence: MemoryPersistence(),
+            defaults: defaults,
+            seedDemo: false
+        )
+        #expect(reloaded.groupColor(for: "home") == .purple)
+
+        reloaded.deleteGroup("home")
+        #expect(reloaded.groupColor(for: "home") == nil)
+    }
+
     @Test func resetClearsEverything() {
         let (store, root) = makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
 
         _ = store.create(title: "one")
         _ = store.create(title: "two")
-        _ = store.createGroup("home")
+        _ = store.createGroup("home", color: .green)
         store.resetAll()
 
         #expect(store.tasks.isEmpty)
         #expect(store.groups.isEmpty)
+        #expect(store.groupColors.isEmpty)
         #expect(store.rows.isEmpty)
         #expect(store.order == TaskOrder())
         #expect(store.canUndo)

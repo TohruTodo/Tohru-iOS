@@ -24,6 +24,9 @@ struct SettingsBackup: Codable, Equatable {
     /// Empty groups created from the Groups screen. Optional so backups
     /// written before groups existed still decode.
     var groups: [String]?
+    /// Explicit group colours as `name: GroupColor.rawValue`. Optional so
+    /// backups written before colours existed still decode.
+    var groupColors: [String: String]?
 
     init(
         schemaVersion: Int = SettingsBackup.currentVersion,
@@ -34,7 +37,8 @@ struct SettingsBackup: Codable, Equatable {
         inboxPrefixes: String = "inbox",
         notePrefixes: String = "note",
         archivedTaskCount: Int = 0,
-        groups: [String]? = nil
+        groups: [String]? = nil,
+        groupColors: [String: String]? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.themeMode = themeMode
@@ -45,6 +49,7 @@ struct SettingsBackup: Codable, Equatable {
         self.notePrefixes = notePrefixes
         self.archivedTaskCount = archivedTaskCount
         self.groups = groups
+        self.groupColors = groupColors
     }
 
     // MARK: - Keys
@@ -57,6 +62,7 @@ struct SettingsBackup: Codable, Equatable {
         static let inbox = "inbox-prefixes"
         static let note = "note-prefixes"
         static let groups = "groups"
+        static let groupColors = "group-colors"
     }
 
     static func read(from defaults: UserDefaults) -> SettingsBackup {
@@ -67,7 +73,9 @@ struct SettingsBackup: Codable, Equatable {
             versionHistory: defaults.object(forKey: Key.versionHistory) as? Bool ?? true,
             inboxPrefixes: defaults.string(forKey: Key.inbox) ?? "inbox",
             notePrefixes: defaults.string(forKey: Key.note) ?? "note",
-            groups: defaults.stringArray(forKey: Key.groups)
+            groups: defaults.stringArray(forKey: Key.groups),
+            groupColors: defaults.dictionary(forKey: Key.groupColors)?
+                .compactMapValues { $0 as? String }
         )
     }
 
@@ -80,6 +88,9 @@ struct SettingsBackup: Codable, Equatable {
         defaults.set(notePrefixes, forKey: Key.note)
         if let groups {
             defaults.set(groups, forKey: Key.groups)
+        }
+        if let groupColors {
+            defaults.set(groupColors, forKey: Key.groupColors)
         }
     }
 

@@ -27,6 +27,54 @@ struct GroupTag: View {
     }
 }
 
+/// Swatch grid for choosing a group colour. A nil selection keeps the
+/// automatic, name-derived tint.
+struct GroupColorPicker: View {
+    @Binding var selection: GroupColor?
+
+    private let columns = [GridItem(.adaptive(minimum: 44), spacing: 10)]
+
+    var body: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            choice(nil, label: "Automatic", tint: Palette.muted)
+            ForEach(GroupColor.allCases) { color in
+                choice(color, label: color.label, tint: Palette.swatch(color))
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func choice(_ color: GroupColor?, label: String, tint: Color) -> some View {
+        let isSelected = selection == color
+        return Button {
+            selection = color
+        } label: {
+            Circle()
+                .fill(color == nil ? Color.clear : tint)
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            isSelected ? Palette.ink : Palette.divider,
+                            lineWidth: isSelected ? 2.5 : 1
+                        )
+                }
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(color == nil ? Palette.ink : Palette.onAccent)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                .frame(maxWidth: .infinity)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 struct TaskCard: View {
     let task: TaskRecord
     var showsDate = true

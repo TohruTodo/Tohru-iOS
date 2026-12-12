@@ -2,55 +2,20 @@
 //  GroupListView.swift
 //  Tohru
 //
-//  Creates and lists filing groups. A group that holds tasks exists through its
-//  title prefixes; this screen adds empty groups too, so the filing structure
-//  can be laid out before the first task lands in it.
+//  Lists filing groups and opens the New group sheet. A group that holds tasks
+//  exists through its title prefixes; this screen adds empty groups too, so the
+//  filing structure can be laid out before the first task lands in it.
 //
 
 import SwiftUI
 
 struct GroupListView: View {
     @Environment(TaskStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
 
-    /// Sheets need an explicit way out; a pushed screen already has Back.
-    var showsDoneButton = false
-
-    @State private var name = ""
-    @State private var message: String? = nil
-    @FocusState private var nameFocused: Bool
-
-    init(showsDoneButton: Bool = false) {
-        self.showsDoneButton = showsDoneButton
-    }
+    @State private var showingComposer = false
 
     var body: some View {
         Form {
-            Section {
-                TextField("Group name", text: $name)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($nameFocused)
-                    .onSubmit(add)
-
-                Button("Create group") {
-                    add()
-                }
-                .disabled(trimmedName.isEmpty)
-            } header: {
-                Text("New group")
-            } footer: {
-                Text("A group is the name tasks are filed under, like “work” or “home”. You can create it now and file tasks later.")
-            }
-
-            if let message {
-                Section {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.red)
-                }
-            }
-
             Section {
                 if store.groupChips.isEmpty {
                     Text("No groups yet.")
@@ -72,27 +37,32 @@ struct GroupListView: View {
         .toolbarTitleDisplayMode(.inline)
         .tohruNavigationBar()
         .toolbar {
-            if showsDoneButton {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingComposer = true
+                } label: {
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("New group")
             }
         }
-        .onAppear {
-            if showsDoneButton {
-                nameFocused = true
-            }
+        .sheet(isPresented: $showingComposer) {
+            GroupComposerView()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Palette.canvas)
         }
-    }
-
-    private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func groupRow(_ group: String) -> some View {
         let count = store.taskCount(inGroup: group)
-        return HStack {
-            Label(group, systemImage: "folder")
+        return HStack(spacing: 10) {
+            Image(systemName: "folder.fill")
+                .foregroundStyle(
+                    Palette.group(group, color: store.groupColor(for: group))
+                )
+
+            Text(group)
                 .lineLimit(1)
 
             Spacer(minLength: 8)
@@ -100,6 +70,8 @@ struct GroupListView: View {
             Text(count == 0 ? "Empty" : "\(count)")
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Palette.muted)
+
+            colorMenu(group)
         }
         .swipeActions(edge: .trailing) {
             if count == 0 && store.groups.contains(group) {
@@ -110,14 +82,31 @@ struct GroupListView: View {
         }
     }
 
-    private func add() {
-        guard !trimmedName.isEmpty else { return }
-        if store.createGroup(trimmedName) != nil {
-            name = ""
-            message = nil
-            nameFocused = true
-        } else {
-            message = "That name is already a group, is a note prefix, or cannot be used as a group name."
+    private func colorMenu(_ group: String) -> some View {
+        Menu {
+            colorChoice(nil, label: "Automatic", for: group)
+            Divider()
+            ForEach(GroupColor.allCases) { color in
+                colorChoice(color, label: color.label, for: group)
+            }
+        } label: {
+            Image(systemName: "paintpalette")
+                .foregroundStyle(Palette.muted)
+                .frame(width: 28, height: 28)
+        }
+        .accessibilityLabel("Color for \(group)")
+    }
+
+    @ViewBuilder
+    private func colorChoice(_ color: GroupColor?, label: String, for group: String) -> some View {
+        Button {
+            store.setGroupColor(color, for: group)
+        } label: {
+            if store.groupColor(for: group) == color {
+                Label(label, systemImage: "checkmark")
+            } else {
+                Text(label)
+            }
         }
     }
 }

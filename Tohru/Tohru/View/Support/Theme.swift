@@ -270,21 +270,39 @@ enum Palette {
     static var red: Color { colors.red }
     static var divider: Color { colors.divider }
 
-    /// Stable, low-saturation colours for group names. The demo names keep the
-    /// exact red and green from the Android screenshots; other names hash into
-    /// the remaining slots so they stay consistent between launches.
-    static func group(_ name: String, isDone: Bool = false) -> Color {
+    /// The colour a user picked for a group, with a light and a dark value.
+    static func swatch(_ color: GroupColor) -> Color {
+        switch color {
+        case .red: return red
+        case .orange: return Color(light: 0xA85A1E, dark: 0xE7B183)
+        case .gold: return Color(light: 0x8A7215, dark: 0xE3D27A)
+        case .green: return green
+        case .blue: return Color(light: 0x2F5D8A, dark: 0x8FBCE0)
+        case .purple: return Color(light: 0x6B4A86, dark: 0xC3A6E0)
+        }
+    }
+
+    /// Stable, low-saturation colours for group names. A user-picked colour
+    /// wins; without one the demo names keep the exact red and green from the
+    /// Android screenshots, and other names hash into the remaining slots so
+    /// they stay consistent between launches.
+    static func group(_ name: String, isDone: Bool = false, color: GroupColor? = nil) -> Color {
         if isDone { return muted }
+        if let color { return swatch(color) }
         switch name.lowercased() {
-        case "work", "travel": return red
-        case "meeting", "meetings", "launch", "design", "packing": return green
+        case "work", "travel": return swatch(.red)
+        case "meeting", "meetings", "launch", "design", "packing": return swatch(.green)
         case "inbox", "ungrouped", "untagged": return ink
         default: break
         }
-        let options: [Color] = [red, green, accent,
-                                Color(light: 0x2F5D8A, dark: 0x8FBCE0),
-                                Color(light: 0x6B4A86, dark: 0xC3A6E0),
-                                Color(light: 0xA85A1E, dark: 0xE7B183)]
+        let options: [Color] = [
+            swatch(.red),
+            swatch(.green),
+            accent,
+            swatch(.blue),
+            swatch(.purple),
+            swatch(.orange)
+        ]
         let scalar = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 997 }
         return options[scalar % options.count]
     }

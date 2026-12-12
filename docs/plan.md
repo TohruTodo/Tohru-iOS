@@ -111,12 +111,16 @@ Settings is its own tab. Main screens use `toolbarTitleDisplayMode(.large)`
 first through a shared confirmation dialog whose Delete button is destructive
 (red), including multi-select, swipe, context-menu and archive deletes.
 
-Groups are created on their own screen (Board menu, Manage menu, Settings →
-Filing), not as part of task capture. A group with tasks is still derived from
-the title prefixes; the created ones are empty groups stored under `groups`, so
-the filing structure can exist before the first task. Quick Add has explicit
-Group and Topic fields, and cannot be swipe-dismissed while it holds typed
-content.
+Groups are created directly from Board → New group or Manage → New group, which
+open the New group sheet without showing the group list first; the list screen
+(Board menu, Manage menu, Settings → Filing) is pushed, and its + opens the same
+sheet. Creating a group only creates the group; it never opens task capture.
+Each group can carry a colour chosen from the palette and stored under
+`group-colors` (included in the settings backup); without one the automatic
+name-derived tint applies. A group with tasks is still derived from the title
+prefixes; the created ones are empty groups stored under `groups`, so the
+filing structure can exist before the first task. Quick Add has explicit Group
+and Topic fields, and cannot be swipe-dismissed while it holds typed content.
 
 ---
 
