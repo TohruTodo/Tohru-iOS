@@ -73,6 +73,11 @@ Xcode 27 and an iOS 27 runtime; set the repository variable `MACOS_RUNNER` to a
 self-hosted runner label when the GitHub-hosted image does not. The workflow
 also fails on warnings.
 
+The repository uses SHA-256 object IDs, so the workflow sets
+`init.defaultObjectFormat=sha256` before `actions/checkout` runs. Without it,
+checkout asks GitHub for the commit in a SHA-1 namespace and fails with
+`couldn't find remote ref`.
+
 ## Project layout
 
 Model–view–controller plus a service layer, one concern per file:
