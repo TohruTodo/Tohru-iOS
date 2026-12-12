@@ -441,9 +441,10 @@ or hiding it.
 The app target and test target compiled for `generic/platform=iOS` during early
 development, and the roughly 180 unit tests ran green when the non-UI sources
 were built as a package. Build and test verification now belongs to the
-maintainer in Xcode; agents do not run those commands. Runtime UI behaviour has
-**not** been verified here: CoreSimulator is broken, so layout, gestures,
-persistence at launch and sheet behaviour still need a first run.
+maintainer in Xcode and to the `Unit tests` job in `.github/workflows/ci.yml`;
+agents do not run those commands. Runtime UI behaviour has **not** been verified
+here: CoreSimulator is broken, so layout, gestures, persistence at launch and
+sheet behaviour still need a first run.
 
 Working: board with drag reorder and multi-select, detail editor, quick add,
 manage, archive, history, readme notes, settings, theming, search, import/export,

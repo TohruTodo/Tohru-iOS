@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The project is Xcode 27 JSON, so the default toolchain has to be 27.
+      # Use a named install when the image carries one; verification below
+      # fails with a clear message otherwise.
+      - name: Select Xcode 27.2 when present
+        run: |
+          if [ -d /Applications/Xcode_27.2.app/Contents/Developer ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project Tohru/Tohru.xcodeproj
+
+          if ! xcodebuild -version | head -n 1 | grep -q "Xcode 27"; then
+            echo "::error::Xcode 27 is required for the JSON project format."
+            exit 1
+          fi
+
+          if ! xcrun simctl list runtimes | grep -q "iOS 27"; then
+            echo "::error::An iOS 27 simulator runtime is required."
+            exit 1
+          fi
+
+      - name: Pick an iOS 27 iPhone simulator
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '.devices | to_entries[]
+                | select(.key | test("iOS-27"))
+                | .value[]
+                | select(.name | startswith("iPhone"))
+                | .udid' \
+            | head -n 1)
+
+          if [ -z "$UDID" ]; then
+            echo "::error::No available iOS 27 iPhone simulator was found."
+            exit 1
+          fi
+
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project Tohru/Tohru.xcodeproj \
+            -scheme Tohru \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -only-testing:TohruTests \
+            -resultBundlePath "$RUNNER_TEMP/Tohru.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: ${{ runner.temp }}/Tohru.xcresult
+          retention-days: 7

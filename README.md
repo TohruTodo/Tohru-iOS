@@ -65,6 +65,14 @@ The unit suites (`TohruTests`, Swift Testing, ~180 cases) cover the title
 grammar, tree building, filters and ordering, the Git engine, import/export,
 settings backup, and `TaskStore` behaviour, using in-memory persistence.
 
+## CI
+
+`.github/workflows/ci.yml` builds the **Tohru** scheme and runs `TohruTests` on
+an iOS 27 simulator, unsigned and without secrets. The runner must provide
+Xcode 27 and an iOS 27 runtime; set the repository variable `MACOS_RUNNER` to a
+self-hosted runner label when the GitHub-hosted image does not. The workflow
+also fails on warnings.
+
 ## Project layout
 
 Model–view–controller plus a service layer, one concern per file:
