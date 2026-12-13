@@ -38,23 +38,41 @@ jobs:
           test "$(git rev-parse --show-object-format)" = "sha256"
 
       # The project is Xcode 27 JSON, so the default toolchain has to be 27.
-      # Use a named install when the image carries one; verification below
+      # Prefer 27.2, then any other 27.x the image carries; verification below
       # fails with a clear message otherwise.
-      - name: Select Xcode 27.2 when present
+      - name: Select Xcode 27
         run: |
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+
+          XCODE_APP=""
           if [ -d /Applications/Xcode_27.2.app/Contents/Developer ]; then
-            echo "DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer" >> "$GITHUB_ENV"
+            XCODE_APP=/Applications/Xcode_27.2.app
+          else
+            XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null \
+              | sort -V \
+              | tail -n 1)
+          fi
+
+          if [ -n "$XCODE_APP" ]; then
+            echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
           fi
 
       - name: Verify toolchain
         run: |
           xcodebuild -version
-          xcodebuild -list -project Tohru/Tohru.xcodeproj
 
           if ! xcodebuild -version | head -n 1 | grep -q "Xcode 27"; then
-            echo "::error::Xcode 27 is required for the JSON project format."
+            echo "::error::Xcode 27 is required for the JSON project format; this runner has Xcode $(xcodebuild -version | head -n 1 | awk '{print $2}')."
+            echo "::error::Set the MACOS_RUNNER repository variable to a runner with Xcode 27 installed."
             exit 1
           fi
+
+          if [ ! -f Tohru/Tohru.xcodeproj/project.xcproj ]; then
+            echo "::error::Tohru/Tohru.xcodeproj/project.xcproj is missing from the checkout."
+            exit 1
+          fi
+
+          xcodebuild -list -project Tohru/Tohru.xcodeproj
 
           if ! xcrun simctl list runtimes | grep -q "iOS 27"; then
             echo "::error::An iOS 27 simulator runtime is required."
