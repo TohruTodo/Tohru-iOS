@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/// The New group sheet: a name and an optional colour.
 struct GroupComposerView: View {
     @Environment(TaskStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +28,9 @@ struct GroupComposerView: View {
                         .autocorrectionDisabled()
                         .focused($nameFocused)
                         .onSubmit(create)
+                        .onChange(of: name) { _, _ in
+                            message = nil
+                        }
                 } header: {
                     Text("New group")
                 } footer: {

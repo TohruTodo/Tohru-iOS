@@ -8,6 +8,7 @@
 
 import Foundation
 
+/// The colour choices a filing group can carry.
 enum GroupColor: String, CaseIterable, Identifiable, Codable {
     case red
     case orange

@@ -238,6 +238,7 @@ final class TaskStore {
     /// Drops an empty group. A group with tasks stays, because its title
     /// prefixes still define it.
     func deleteGroup(_ name: String) {
+        guard groups.contains(name) else { return }
         groups.removeAll { $0 == name }
         groupColors[name] = nil
     }

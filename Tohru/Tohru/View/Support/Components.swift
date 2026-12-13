@@ -32,10 +32,10 @@ struct GroupTag: View {
 struct GroupColorPicker: View {
     @Binding var selection: GroupColor?
 
-    private let columns = [GridItem(.adaptive(minimum: 44), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 64), spacing: 8)]
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
             choice(nil, label: "Automatic", tint: Palette.muted)
             ForEach(GroupColor.allCases) { color in
                 choice(color, label: color.label, tint: Palette.swatch(color))
@@ -49,27 +49,38 @@ struct GroupColorPicker: View {
         return Button {
             selection = color
         } label: {
-            Circle()
-                .fill(color == nil ? Color.clear : tint)
-                .overlay {
-                    Circle()
-                        .strokeBorder(
-                            isSelected ? Palette.ink : Palette.divider,
-                            lineWidth: isSelected ? 2.5 : 1
-                        )
-                }
-                .overlay {
-                    if isSelected {
-                        Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(color == nil ? Palette.ink : Palette.onAccent)
+            VStack(spacing: 4) {
+                Circle()
+                    .fill(color == nil ? Color.clear : tint)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                isSelected ? Palette.ink : Palette.divider,
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
                     }
-                }
-                .frame(width: 34, height: 34)
-                .frame(maxWidth: .infinity)
-                .contentShape(Circle())
+                    .overlay {
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(
+                                    color == nil ? Palette.ink : Palette.onAccent
+                                )
+                        }
+                    }
+                    .frame(width: 30, height: 30)
+
+                Text(label)
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? Palette.ink : Palette.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -263,4 +274,11 @@ extension TaskRecord {
     }
     .padding()
     .background(TohruBackground())
+}
+
+#Preview("Group colors") {
+    Form {
+        GroupColorPicker(selection: .constant(.blue))
+    }
+    .environment(ThemeStore.shared)
 }

@@ -175,9 +175,23 @@ struct TaskStoreTests {
             seedDemo: false
         )
         #expect(reloaded.groupColor(for: "home") == .purple)
+        #expect(reloaded.settingsBackup().groupColors?["home"] == "purple")
 
         reloaded.deleteGroup("home")
         #expect(reloaded.groupColor(for: "home") == nil)
+    }
+
+    @Test func deletingADerivedGroupKeepsItsColor() {
+        let (store, root) = makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        _ = store.create(title: "work: one")
+        store.setGroupColor(.blue, for: "work")
+
+        store.deleteGroup("work")
+
+        #expect(store.groupChips == ["work"])
+        #expect(store.groupColor(for: "work") == .blue)
     }
 
     @Test func resetClearsEverything() {

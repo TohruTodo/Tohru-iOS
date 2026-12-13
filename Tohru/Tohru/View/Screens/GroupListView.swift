@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+/// Lists filing groups and opens the New group sheet.
 struct GroupListView: View {
     @Environment(TaskStore.self) private var store
 
@@ -92,7 +93,8 @@ struct GroupListView: View {
         } label: {
             Image(systemName: "paintpalette")
                 .foregroundStyle(Palette.muted)
-                .frame(width: 28, height: 28)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("Color for \(group)")
     }
