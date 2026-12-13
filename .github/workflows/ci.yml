@@ -50,7 +50,7 @@ jobs:
           else
             XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null \
               | sort -V \
-              | tail -n 1)
+              | tail -n 1 || true)
           fi
 
           if [ -n "$XCODE_APP" ]; then
@@ -59,13 +59,18 @@ jobs:
 
       - name: Verify toolchain
         run: |
-          xcodebuild -version
+          XCODE_VERSION=$(xcodebuild -version)
+          echo "$XCODE_VERSION"
+          XCODE_FIRST="${XCODE_VERSION%%$'\n'*}"
 
-          if ! xcodebuild -version | head -n 1 | grep -q "Xcode 27"; then
-            echo "::error::Xcode 27 is required for the JSON project format; this runner has Xcode $(xcodebuild -version | head -n 1 | awk '{print $2}')."
-            echo "::error::The default xcode-27 image provides Xcode 27.2 and iOS 27 simulators. Set MACOS_RUNNER to override the runner."
-            exit 1
-          fi
+          case "$XCODE_FIRST" in
+            Xcode\ 27.*) ;;
+            *)
+              echo "::error::Xcode 27 is required for the JSON project format; this runner has $XCODE_FIRST."
+              echo "::error::The default xcode-27 image provides Xcode 27.2 and iOS 27 simulators. Set MACOS_RUNNER to override the runner."
+              exit 1
+              ;;
+          esac
 
           if [ ! -f Tohru/Tohru.xcodeproj/project.xcproj ]; then
             echo "::error::Tohru/Tohru.xcodeproj/project.xcproj is missing from the checkout."
@@ -74,7 +79,8 @@ jobs:
 
           xcodebuild -list -project Tohru/Tohru.xcodeproj
 
-          if ! xcrun simctl list runtimes | grep -q "iOS 27"; then
+          RUNTIMES=$(xcrun simctl list runtimes)
+          if [[ "$RUNTIMES" != *"iOS 27"* ]]; then
             echo "::error::An iOS 27 simulator runtime is required."
             exit 1
           fi
@@ -83,12 +89,11 @@ jobs:
         id: simulator
         run: |
           UDID=$(xcrun simctl list devices available -j \
-            | jq -r '.devices | to_entries[]
+            | jq -r '[.devices | to_entries[]
                 | select(.key | test("iOS-27"))
                 | .value[]
                 | select(.name | startswith("iPhone"))
-                | .udid' \
-            | head -n 1)
+                | .udid] | first // empty')
 
           if [ -z "$UDID" ]; then
             echo "::error::No available iOS 27 iPhone simulator was found."
@@ -125,6 +130,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      pull-requests: read
 
     # Same SHA-256 checkout requirement as the test job.
     env:
@@ -151,7 +157,7 @@ jobs:
           else
             XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null \
               | sort -V \
-              | tail -n 1)
+              | tail -n 1 || true)
           fi
 
           if [ -n "$XCODE_APP" ]; then
@@ -160,13 +166,18 @@ jobs:
 
       - name: Verify toolchain
         run: |
-          xcodebuild -version
+          XCODE_VERSION=$(xcodebuild -version)
+          echo "$XCODE_VERSION"
+          XCODE_FIRST="${XCODE_VERSION%%$'\n'*}"
 
-          if ! xcodebuild -version | head -n 1 | grep -q "Xcode 27"; then
-            echo "::error::Xcode 27 is required for the JSON project format; this runner has Xcode $(xcodebuild -version | head -n 1 | awk '{print $2}')."
-            echo "::error::The default xcode-27 image provides Xcode 27.2 and iOS 27 simulators. Set MACOS_RUNNER to override the runner."
-            exit 1
-          fi
+          case "$XCODE_FIRST" in
+            Xcode\ 27.*) ;;
+            *)
+              echo "::error::Xcode 27 is required for the JSON project format; this runner has $XCODE_FIRST."
+              echo "::error::The default xcode-27 image provides Xcode 27.2 and iOS 27 simulators. Set MACOS_RUNNER to override the runner."
+              exit 1
+              ;;
+          esac
 
           if [ ! -f Tohru/Tohru.xcodeproj/project.xcproj ]; then
             echo "::error::Tohru/Tohru.xcodeproj/project.xcproj is missing from the checkout."
@@ -180,10 +191,10 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
-          SHORT_VERSION="${VERSION%%-*}"
+          SHORT_VERSION="${VERSION%%[-+]*}"
           SAFE_VERSION=$(printf '%s' "$VERSION" | tr '/' '-')
 
-          if ! printf '%s' "$SHORT_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+          if [[ ! "$SHORT_VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
             echo "::error::Tag $TAG does not contain a numeric version like v1.2.3."
             exit 1
           fi
@@ -217,19 +228,35 @@ jobs:
       - name: Package unsigned IPA
         run: |
           DIST="$RUNNER_TEMP/dist"
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Tohru.app"
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" \
+            -maxdepth 2 \
+            -type d \
+            -name "Tohru.app" \
+            -path "*-iphoneos/Tohru.app" \
+            -print \
+            -quit)
 
-          test -d "$APP"
+          if [ -z "$APP" ]; then
+            echo "::error::No device Tohru.app was produced by the build."
+            exit 1
+          fi
+
           mkdir -p "$DIST/Payload"
           cp -R "$APP" "$DIST/Payload/"
 
           (
             cd "$DIST"
-            zip -qry "Tohru-${{ steps.version.outputs.safe }}-unsigned.ipa" Payload
+            zip -qryX "Tohru-${{ steps.version.outputs.safe }}-unsigned.ipa" Payload
+            shasum -a 256 *.ipa > SHA256SUMS
           )
 
           rm -rf "$DIST/Payload"
-          shasum -a 256 "$DIST/"*.ipa > "$DIST/SHA256SUMS"
+
+          if ! unzip -l "$DIST/"*.ipa | grep "Payload/Tohru.app/Tohru" >/dev/null; then
+            echo "::error::The IPA does not contain Payload/Tohru.app/Tohru."
+            exit 1
+          fi
+
           ls -lh "$DIST"
 
       - name: Upload release artifact
@@ -255,5 +282,6 @@ jobs:
             gh release create "$TAG" "$DIST"/* \
               --title "Tohru $TAG (unsigned IPA)" \
               --generate-notes \
+              --verify-tag \
               "${ARGS[@]}"
           fi
