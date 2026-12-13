@@ -5,20 +5,20 @@ on:
     branches: [main]
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: read
-
 jobs:
   unit-tests:
     name: Unit tests
     runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 30
+    permissions:
+      contents: read
 
     # The repository stores objects as SHA-256. actions/checkout runs a plain
     # `git init`, so tell Git to create a SHA-256 repository before it fetches;
@@ -116,3 +116,144 @@ jobs:
           name: unit-test-results
           path: ${{ runner.temp }}/Tohru.xcresult
           retention-days: 7
+
+  release:
+    name: Release
+    needs: unit-tests
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+
+    # Same SHA-256 checkout requirement as the test job.
+    env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "init.defaultObjectFormat"
+      GIT_CONFIG_VALUE_0: "sha256"
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Verify checkout object format
+        run: |
+          test "$(git rev-parse --show-object-format)" = "sha256"
+
+      - name: Select Xcode 27
+        run: |
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+
+          XCODE_APP=""
+          if [ -d /Applications/Xcode_27.2.app/Contents/Developer ]; then
+            XCODE_APP=/Applications/Xcode_27.2.app
+          else
+            XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null \
+              | sort -V \
+              | tail -n 1)
+          fi
+
+          if [ -n "$XCODE_APP" ]; then
+            echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify toolchain
+        run: |
+          xcodebuild -version
+
+          if ! xcodebuild -version | head -n 1 | grep -q "Xcode 27"; then
+            echo "::error::Xcode 27 is required for the JSON project format; this runner has Xcode $(xcodebuild -version | head -n 1 | awk '{print $2}')."
+            echo "::error::The default xcode-27 image provides Xcode 27.2 and iOS 27 simulators. Set MACOS_RUNNER to override the runner."
+            exit 1
+          fi
+
+          if [ ! -f Tohru/Tohru.xcodeproj/project.xcproj ]; then
+            echo "::error::Tohru/Tohru.xcodeproj/project.xcproj is missing from the checkout."
+            exit 1
+          fi
+
+          xcodebuild -list -project Tohru/Tohru.xcodeproj
+
+      - name: Resolve tag version
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SHORT_VERSION="${VERSION%%-*}"
+          SAFE_VERSION=$(printf '%s' "$VERSION" | tr '/' '-')
+
+          if ! printf '%s' "$SHORT_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::Tag $TAG does not contain a numeric version like v1.2.3."
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "safe=$SAFE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "short=$SHORT_VERSION" >> "$GITHUB_OUTPUT"
+
+          if [[ "$VERSION" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild build \
+            -project Tohru/Tohru.xcodeproj \
+            -scheme Tohru \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            MARKETING_VERSION="${{ steps.version.outputs.short }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+
+      - name: Package unsigned IPA
+        run: |
+          DIST="$RUNNER_TEMP/dist"
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Tohru.app"
+
+          test -d "$APP"
+          mkdir -p "$DIST/Payload"
+          cp -R "$APP" "$DIST/Payload/"
+
+          (
+            cd "$DIST"
+            zip -qry "Tohru-${{ steps.version.outputs.safe }}-unsigned.ipa" Payload
+          )
+
+          rm -rf "$DIST/Payload"
+          shasum -a 256 "$DIST/"*.ipa > "$DIST/SHA256SUMS"
+          ls -lh "$DIST"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: ${{ runner.temp }}/dist/*
+          retention-days: 14
+
+      - name: Create or update GitHub release
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          DIST="$RUNNER_TEMP/dist"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DIST"/* --clobber
+          else
+            ARGS=()
+            if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+
+            gh release create "$TAG" "$DIST"/* \
+              --title "Tohru $TAG (unsigned IPA)" \
+              --generate-notes \
+              "${ARGS[@]}"
+          fi

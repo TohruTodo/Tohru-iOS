@@ -78,6 +78,24 @@ The repository uses SHA-256 object IDs, so the workflow sets
 checkout asks GitHub for the commit in a SHA-1 namespace and fails with
 `couldn't find remote ref`.
 
+## Releases
+
+Push a tag matching `v*`, for example:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+CI runs the unit tests, then builds the Release app and creates a GitHub Release
+with generated notes, an **unsigned** `.ipa` and a `SHA256SUMS` file. Tags with
+a suffix such as `v1.0.0-beta.1` become prereleases. The numeric tag becomes
+`MARKETING_VERSION`; the workflow run number becomes `CURRENT_PROJECT_VERSION`.
+
+The IPA is not signed. Sign it with Xcode, AltStore or Sideloadly before
+installing it on a device. Release signing and TestFlight are not configured
+yet.
+
 ## Project layout
 
 Model–view–controller plus a service layer, one concern per file:
