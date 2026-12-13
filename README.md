@@ -68,10 +68,10 @@ settings backup, and `TaskStore` behaviour, using in-memory persistence.
 ## CI
 
 `.github/workflows/ci.yml` builds the **Tohru** scheme and runs `TohruTests` on
-an iOS 27 simulator, unsigned and without secrets. The runner must provide
-Xcode 27 and an iOS 27 runtime; set the repository variable `MACOS_RUNNER` to a
-self-hosted runner label when the GitHub-hosted image does not. The workflow
-also fails on warnings.
+an iOS 27 simulator, unsigned and without secrets. It uses the GitHub-hosted
+`xcode-27` image, which provides Xcode 27.2 and iOS 27 simulators. Set the
+repository variable `MACOS_RUNNER` to a self-hosted runner label to override
+it. The workflow also fails on warnings.
 
 The repository uses SHA-256 object IDs, so the workflow sets
 `init.defaultObjectFormat=sha256` before `actions/checkout` runs. Without it,
