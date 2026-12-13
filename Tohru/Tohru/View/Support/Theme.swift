@@ -45,6 +45,15 @@ enum Spacing {
     static let inline: CGFloat = 3
 }
 
+enum Timing {
+    /// Local reloads are instant; keep the refresh control visible long enough
+    /// to read as an action.
+    static let refreshMinimumDuration = Duration.milliseconds(800)
+    /// The Manage grid reads as a lighter refresh than the board; hold its
+    /// control a little longer so the gesture does not flash past.
+    static let manageRefreshMinimumDuration = Duration.milliseconds(1500)
+}
+
 // MARK: - Palette
 
 extension UIColor {

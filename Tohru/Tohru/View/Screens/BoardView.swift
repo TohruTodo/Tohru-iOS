@@ -41,9 +41,9 @@ struct BoardView: View {
         .scrollContentBackground(.hidden)
         .background(TohruBackground())
         .refreshable {
-            store.reload()
-            store.recordVersionSnapshot()
-            impactFeedback += 1
+            refresh()
+            // Cancelling the pull just ends the wait.
+            try? await Task.sleep(for: Timing.refreshMinimumDuration)
         }
         .navigationTitle(selectionMode ? "\(selected.count) selected" : "Tasks")
         .toolbarTitleDisplayMode(.large)
@@ -55,13 +55,23 @@ struct BoardView: View {
                 leadingItem
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    showingQuickAdd = true
+                Menu {
+                    Button {
+                        showingQuickAdd = true
+                    } label: {
+                        Label("New task", systemImage: "square.and.pencil")
+                    }
+
+                    Button {
+                        showingGroupComposer = true
+                    } label: {
+                        Label("New group", systemImage: "folder.badge.plus")
+                    }
                 } label: {
                     Image(systemName: "plus")
                         .foregroundStyle(Palette.ink)
                 }
-                .accessibilityLabel("New task")
+                .accessibilityLabel("Create")
 
                 commandMenu
             }
@@ -69,7 +79,9 @@ struct BoardView: View {
             if selectionMode {
                 ToolbarItemGroup(placement: .bottomBar) {
                     selectionAction("Done", systemImage: "checkmark.circle") {
-                        store.updateMany(selected, done: true)
+                        withAnimation(.snappy(duration: 0.24)) {
+                            store.updateMany(selected, done: true)
+                        }
                         exitSelection()
                     }
 
@@ -183,12 +195,6 @@ struct BoardView: View {
             }
 
             Button {
-                showingGroupComposer = true
-            } label: {
-                Label("New group", systemImage: "folder.badge.plus")
-            }
-
-            Button {
                 showingGroups = true
             } label: {
                 Label("Groups", systemImage: "folder")
@@ -221,12 +227,6 @@ struct BoardView: View {
             }
 
             Divider()
-
-            Button {
-                refresh()
-            } label: {
-                Label("Refresh", systemImage: "arrow.triangle.2.circlepath")
-            }
 
             Button {
                 showingImporter = true
@@ -337,8 +337,7 @@ struct BoardView: View {
                     .accessibilityLabel(selected.contains(task.id) ? "Selected" : "Not selected")
             } else {
                 Button {
-                    store.update(id: task.id, done: !task.done)
-                    impactFeedback += 1
+                    toggleDone(task)
                 } label: {
                     Image(systemName: task.done ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
@@ -396,7 +395,7 @@ struct BoardView: View {
         .contextMenu {
             if !selectionMode {
                 Button {
-                    store.update(id: task.id, done: !task.done)
+                    toggleDone(task)
                 } label: {
                     Label(task.done ? "Mark open" : "Mark done", systemImage: "checkmark.circle")
                 }
@@ -439,7 +438,7 @@ struct BoardView: View {
         .swipeActions(edge: .leading) {
             if !selectionMode {
                 Button {
-                    store.update(id: task.id, done: !task.done)
+                    toggleDone(task)
                 } label: {
                     Label(
                         task.done ? "Open" : "Done",
@@ -508,6 +507,15 @@ struct BoardView: View {
     }
 
     // MARK: - Actions
+
+    /// Keeps the checkmark and the row moving into Done in one animation
+    /// transaction instead of snapping between sections.
+    private func toggleDone(_ task: TaskRecord) {
+        impactFeedback += 1
+        withAnimation(.snappy(duration: 0.24)) {
+            store.update(id: task.id, done: !task.done)
+        }
+    }
 
     private func refresh() {
         store.reload()

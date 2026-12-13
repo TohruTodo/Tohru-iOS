@@ -97,6 +97,8 @@ struct ManageView: View {
         .background(TohruBackground())
         .refreshable {
             refresh()
+            // Cancelling the pull just ends the wait.
+            try? await Task.sleep(for: Timing.manageRefreshMinimumDuration)
         }
         .navigationTitle("Manage")
         .toolbarTitleDisplayMode(.large)
@@ -104,15 +106,23 @@ struct ManageView: View {
         .tohruTabBar()
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                filterMenu
+                Menu {
+                    Button {
+                        showingQuickAdd = true
+                    } label: {
+                        Label("New task", systemImage: "square.and.pencil")
+                    }
 
-                Button {
-                    showingQuickAdd = true
+                    Button {
+                        showingGroupComposer = true
+                    } label: {
+                        Label("New group", systemImage: "folder.badge.plus")
+                    }
                 } label: {
                     Image(systemName: "plus")
                         .foregroundStyle(Palette.ink)
                 }
-                .accessibilityLabel("New task")
+                .accessibilityLabel("Create")
 
                 overflowMenu
             }
@@ -193,19 +203,20 @@ struct ManageView: View {
                 }
             }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .foregroundStyle(store.filter.isEmpty ? Palette.ink : Palette.accent)
+            Label(
+                "Filter groups",
+                systemImage: store.filter.isEmpty
+                    ? "line.3.horizontal.decrease.circle"
+                    : "line.3.horizontal.decrease.circle.fill"
+            )
         }
-        .accessibilityLabel("Filter groups")
     }
 
     private var overflowMenu: some View {
         Menu {
-            Button {
-                refresh()
-            } label: {
-                Label("Refresh", systemImage: "arrow.triangle.2.circlepath")
-            }
+            filterMenu
+
+            Divider()
 
             Button {
                 showingImporter = true
@@ -222,19 +233,13 @@ struct ManageView: View {
             Divider()
 
             Button {
-                showingGroupComposer = true
-            } label: {
-                Label("New group", systemImage: "folder.badge.plus")
-            }
-
-            Button {
                 showingGroups = true
             } label: {
                 Label("Groups", systemImage: "folder")
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(store.filter.isEmpty ? Palette.ink : Palette.accent)
         }
         .accessibilityLabel("More")
     }
@@ -275,7 +280,9 @@ struct ManageView: View {
     @ViewBuilder
     private func contextMenu(for task: TaskRecord) -> some View {
         Button {
-            store.update(id: task.id, done: true)
+            withAnimation(.snappy(duration: 0.24)) {
+                store.update(id: task.id, done: true)
+            }
         } label: {
             Label("Mark done", systemImage: "checkmark.circle")
         }
